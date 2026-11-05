@@ -1,0 +1,51 @@
+module core_tb;
+    reg     clk;
+    reg     rst;
+    integer errors;
+
+    core dut (
+        .clk (clk),
+        .rst (rst)
+    );
+
+    initial begin
+        clk = 0;
+        forever #5 clk = ~clk;
+    end
+
+    task check(input [4:0] r, input [31:0] exp);
+        begin
+            if (dut.u_regfile.regs[r] === exp)
+                $display("PASS: x%0d = %h", r, dut.u_regfile.regs[r]);
+            else begin
+                $display("FAIL: x%0d got=%h expected=%h", r, dut.u_regfile.regs[r], exp);
+                errors = errors + 1;
+            end
+        end
+    endtask
+
+    initial begin
+        errors = 0;
+        rst    = 1;
+        @(posedge clk);
+        @(posedge clk);
+        #1;
+        rst = 0;
+
+        repeat (8) @(posedge clk);
+        #1;
+
+        check(5'd1, 32'd5);
+        check(5'd2, 32'd5);
+        check(5'd3, 32'd0);
+        check(5'd4, 32'd7);
+        check(5'd5, 32'h18);
+        check(5'd6, 32'd0);
+        check(5'd7, 32'd2);
+
+        if (errors == 0) $display("ALL TESTS PASSED");
+        else             $display("%0d TESTS FAILED", errors);
+        $finish;
+    end
+
+endmodule

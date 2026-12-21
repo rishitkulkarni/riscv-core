@@ -1,0 +1,15 @@
+SIM ?= icarus
+TOPLEVEL_LANG ?= verilog
+
+RTL = ../rtl
+VERILOG_SOURCES = $(PWD)/tb_top.v \
+    $(RTL)/alu.v $(RTL)/decoder.v $(RTL)/dmem.v $(RTL)/imem.v $(RTL)/imm_gen.v \
+    $(RTL)/pc.v $(RTL)/regfile.v $(RTL)/forward_unit.v $(RTL)/hazard_unit.v \
+    $(RTL)/core_single.v $(RTL)/core_pipe.v
+
+COCOTB_TOPLEVEL = tb_top
+COCOTB_TEST_MODULES = test_core
+TOPLEVEL = tb_top
+MODULE = test_core
+
+include $(shell cocotb-config --makefiles)/Makefile.sim

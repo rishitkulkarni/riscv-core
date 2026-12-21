@@ -1,4 +1,4 @@
-module core (
+module core_single (
     input wire clk,
     input wire rst
 );
@@ -29,7 +29,7 @@ module core (
     wire [31:0] alu_b;
     wire [31:0] alu_result;
     wire        zero;
-    // wire [31:0] mem_rdata = 32'h0;
+
     wire [31:0] mem_rdata;
     reg  [31:0] wb_data;
 
@@ -69,6 +69,7 @@ module core (
     pc u_pc (
         .clk    (clk),
         .rst    (rst),
+        .en     (1'b1),
         .pc_in  (next_pc),
         .pc_out (pc_cur)
     );
@@ -98,6 +99,7 @@ module core (
     );
 
     regfile u_regfile (
+        .rst      (rst),
         .clk      (clk),
         .rs1_addr (rs1),
         .rs2_addr (rs2),

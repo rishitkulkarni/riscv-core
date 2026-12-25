@@ -1,74 +1,110 @@
 # riscv-core
 
-A single-cycle RV32I processor written in Verilog, with a self-checking testbench for every module. Built from scratch as a learning and design-verification project. A 5-stage pipelined version is planned next, with this core as the golden reference.
+An RV32I processor written in Verilog from scratch, in two implementations: a single-cycle core and a 5-stage pipelined core. The pipelined core is verified with a cocotb testbench that compares its behaviour against the single-cycle core, which serves as the golden reference model.
 
-## Status
+## Highlights
 
-- Single-cycle RV32I core: working
-- Every module has its own self-checking testbench (PASS/FAIL, with a final summary)
-- Assembly test programs run on the full core and pass
-- 5-stage pipeline and verification environment: planned
+- 5-stage pipeline with data forwarding, load-use stalling and control-hazard flushing
+- cocotb testbench with directed programs and constrained-random instruction streams
+- All 5 tests pass, including 50 random programs covering ALU operations, loads, stores, branches and jumps
+- Self-checking Verilog testbenches for the individual modules of the single-cycle core
 
-## Structure
+## Architecture
 
-```
-rtl/   design files
-tb/    testbenches
-sw/    assembly test programs and build script
-sims/  compiled simulation output (not tracked)
-```
+The single-cycle core was built and tested first, module by module. The pipelined core was then added alongside it, so that both designs can execute the same program and be compared.
 
-| Module | File | What it does |
+| Module | File | Function |
 |---|---|---|
-| imem | `rtl/imem.v` | Instruction memory, loaded from `prog.hex` |
-| regfile | `rtl/regfile.v` | 32 registers, two read ports, x0 hardwired to 0 |
-| alu | `rtl/alu.v` | add, sub, and, or, xor, slt, sltu, sll, srl, sra, plus a zero flag |
-| imm_gen | `rtl/imm_gen.v` | Immediate decode for I, S, B, U and J formats |
-| decoder | `rtl/decoder.v` | Control signals from opcode, funct3 and funct7 |
-| dmem | `rtl/dmem.v` | Data memory with byte, half and word loads and stores |
-| pc | `rtl/pc.v` | Program counter with asynchronous reset |
-| core | `rtl/core.v` | Top level: PC mux, branch and jump logic, writeback mux |
+| Single-cycle top | `rtl/core_single.v` | Reference implementation |
+| Pipelined top | `rtl/core_pipe.v` | 5-stage pipeline (IF, ID, EX, MEM, WB) |
+| Forwarding unit | `rtl/forward_unit.v` | Bypasses EX/MEM and MEM/WB results to the execute stage |
+| Hazard unit | `rtl/hazard_unit.v` | Handles load-use stalls and pipeline flushes |
+| Instruction memory | `rtl/imem.v` | Program storage, initialised from `prog.hex` |
+| Register file | `rtl/regfile.v` | 32 registers, two read ports, `x0` fixed at zero |
+| ALU | `rtl/alu.v` | Arithmetic, logic, comparison and shift operations |
+| Immediate generator | `rtl/imm_gen.v` | I, S, B, U and J immediate formats |
+| Decoder | `rtl/decoder.v` | Control signals from `opcode`, `funct3` and `funct7` |
+| Data memory | `rtl/dmem.v` | Byte, half-word and word accesses |
+| Program counter | `rtl/pc.v` | Program counter with asynchronous reset |
 
-## Supported instructions
+## Verification
 
-All of RV32I except `fence`, `ecall`, `ebreak` and CSR instructions.
+The testbench runs each program on the design and checks register writes and stores against the reference model.
 
-Not implemented: CSRs, exceptions and traps, misaligned access handling, and the M and C extensions.
+| Test | Description |
+|---|---|
+| `test_directed_t3` | Short directed program |
+| `test_directed_haz` | Directed program targeting pipeline hazards |
+| `test_directed_all_instr` | Directed program exercising the instruction set |
+| `test_random_alu` | 50 seeded random programs (ALU, memory, branch and jump instructions) |
+| `test_zz_coverage` | Fails if any forwarding path, stall or flush was never exercised |
 
-## Running it
+Hazard coverage from a passing run:
 
-Requires Icarus Verilog for simulation and the RISC-V GNU toolchain (`riscv64-unknown-elf-*`) for assembling.
+| Event | Count |
+|---|---|
+| EX/MEM forwarding (operand A / B) | 401 / 121 |
+| MEM/WB forwarding (operand A / B) | 199 / 250 |
+| Load-use stalls | 212 |
+| Flushes | 436 |
 
-Assemble a program into `rtl/prog.hex`:
+Since the reference core was written by the same author and shares modules with the pipeline, this method is effective at finding pipeline errors but may not detect errors common to both designs.
+
+## Repository layout
 
 ```
-cd sw
-./asm.sh test3
-cp test3.hex ../rtl/prog.hex
+rtl/    design sources
+tb/     cocotb testbench and Verilog unit testbenches
+sw/     assembly programs, hex images and build script
+sims/   simulation outputs
 ```
 
-Compile and simulate the full core:
+## Getting started
 
+### Requirements
+
+- Icarus Verilog 12
+- Python 3.12
+- cocotb 2.0.1 (version 2.1.0 failed to load with the Icarus build used on Windows)
+- RISC-V GNU toolchain (`riscv64-unknown-elf-*`), only for assembling new programs
+
+### Running the cocotb tests (Windows PowerShell)
+
+From the repository root:
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install "cocotb==2.0.1"
+cd tb
+..\.venv\Scripts\python run.py
 ```
-cd rtl
-iverilog -o ../sims/sim pc.v imem.v decoder.v imm_gen.v regfile.v alu.v dmem.v core.v ../tb/core_tb.v
-vvp ../sims/sim
-```
 
-`core_tb.v` checks final register values, so the expected values in it must match the program loaded in `prog.hex`.
-
-Each module can also be tested alone, for example:
+### Running a unit testbench
 
 ```
 iverilog -o sims/sim rtl/alu.v tb/alu_tb.v
 vvp sims/sim
 ```
 
-## Test programs
+### Assembling a program
 
-| Program | Covers |
-|---|---|
-| `sw/test1.s` | addi, xor |
-| `sw/test2.s` | lui, auipc, signed and unsigned branches, a backward loop, jalr |
-| `sw/test3.s` | sb, sh, sw, lb, lbu, lh, lhu, lw, including sign and zero extension |
+```
+cd sw
+./asm.sh test3
+```
 
+## Instruction set support
+
+RV32I, excluding `fence`, `ecall`, `ebreak` and CSR instructions.
+
+## Limitations
+
+- No CSRs, exceptions or traps
+- No handling of misaligned accesses
+- No M or C extensions
+- Not yet validated against the official `riscv-tests` suite
+
+## Roadmap
+
+1. Validate the testbench through deliberate bug injection
+2. Run the `rv32ui` tests from `riscv-tests`

@@ -1,0 +1,16 @@
+
+.venv/
+sim_build/
+__pycache__/
+results.xml
+*.vvp
+*.vcd
+tb/prog.hex
+
+.venv/
+sim_build/
+__pycache__/
+results.xml
+*.vvp
+*.vcd
+tb/prog.hex
